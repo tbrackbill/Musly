@@ -103,8 +103,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -112,9 +111,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -3844,6 +3841,156 @@ abstract class AppLocalizations {
   /// **'Prevent the screen from turning off while reading lyrics'**
   String get lyricsKeepScreenOnSubtitle;
 
+  /// Toggle for inline translated lyrics
+  ///
+  /// In en, this message translates to:
+  /// **'Translate Lyrics'**
+  String get lyricsTranslation;
+
+  /// Subtitle for inline translated lyrics toggle
+  ///
+  /// In en, this message translates to:
+  /// **'Display line-by-line translation below original lyrics'**
+  String get lyricsTranslationSubtitle;
+
+  /// Target language for lyrics translation
+  ///
+  /// In en, this message translates to:
+  /// **'Translation Language'**
+  String get lyricsTranslationLanguage;
+
+  /// Status text while translating lyrics
+  ///
+  /// In en, this message translates to:
+  /// **'Translating lyrics...'**
+  String get translatingLyrics;
+
+  /// Tooltip for toggling lyrics translation
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle lyrics translation'**
+  String get translateLyricsTooltip;
+
+  /// Section title for Lidarr and music discovery settings
+  ///
+  /// In en, this message translates to:
+  /// **'LIDARR & MUSIC DISCOVERY'**
+  String get lidarrDiscoverySection;
+
+  /// Toggle to enable Lidarr integration
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Lidarr Integration'**
+  String get enableLidarr;
+
+  /// Subtitle for Lidarr integration toggle
+  ///
+  /// In en, this message translates to:
+  /// **'Search, monitor, and dispatch album downloads with your Lidarr instance'**
+  String get lidarrSubtitle;
+
+  /// Label for Lidarr host URL setting
+  ///
+  /// In en, this message translates to:
+  /// **'Lidarr Server URL'**
+  String get lidarrHost;
+
+  /// Label for Lidarr API key setting
+  ///
+  /// In en, this message translates to:
+  /// **'Lidarr API Key'**
+  String get lidarrApiKey;
+
+  /// Label for Lidarr quality profile setting
+  ///
+  /// In en, this message translates to:
+  /// **'Quality Profile'**
+  String get lidarrQualityProfile;
+
+  /// Label for Lidarr root folder setting
+  ///
+  /// In en, this message translates to:
+  /// **'Root Music Folder'**
+  String get lidarrRootFolder;
+
+  /// Button to test server connection
+  ///
+  /// In en, this message translates to:
+  /// **'Test Connection'**
+  String get testConnection;
+
+  /// Status text while testing connection
+  ///
+  /// In en, this message translates to:
+  /// **'Testing connection...'**
+  String get testingConnection;
+
+  /// Success message for server connection
+  ///
+  /// In en, this message translates to:
+  /// **'Connected successfully! (v{version})'**
+  String connectionSuccess(String version);
+
+  /// Error message when connection test fails
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed'**
+  String get connectionFailed;
+
+  /// Label for music discovery and recommendation feature
+  ///
+  /// In en, this message translates to:
+  /// **'Music Discovery'**
+  String get discoverSimilar;
+
+  /// Subtitle for music discovery feature
+  ///
+  /// In en, this message translates to:
+  /// **'Discover similar artists and releases via ListenBrainz'**
+  String get discoverSimilarSubtitle;
+
+  /// Label for searching online music discovery
+  ///
+  /// In en, this message translates to:
+  /// **'Online Discovery'**
+  String get searchOnline;
+
+  /// Button to send an album to Lidarr
+  ///
+  /// In en, this message translates to:
+  /// **'Send to Lidarr'**
+  String get sendToLidarr;
+
+  /// Notification when album is added to Lidarr
+  ///
+  /// In en, this message translates to:
+  /// **'Added to Lidarr! Starting search...'**
+  String get sentToLidarr;
+
+  /// Error when adding album to Lidarr fails
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to add to Lidarr'**
+  String get failedToSendToLidarr;
+
+  /// Header for similar artists section
+  ///
+  /// In en, this message translates to:
+  /// **'Similar Artists'**
+  String get similarArtists;
+
+  /// Header for recommended releases section
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended Releases'**
+  String get recommendedReleases;
+
+  /// Empty state when no releases are found
+  ///
+  /// In en, this message translates to:
+  /// **'No releases found'**
+  String get noReleasesFound;
+
   /// Toggle to hide native desktop window titlebar
   ///
   /// In en, this message translates to:
@@ -5811,6 +5958,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'If you want a beautiful and lightweight \"Made for Musly\" overlay, you can use Spotverlay (https://github.com/dddevid/Spotverlay)'**
   String get spotverlayDescription;
+
+  /// Tooltip and action to remove a song from the playback queue
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from queue'**
+  String get removeFromQueue;
+
+  /// Button to generate and queue similar songs when queue is low
+  ///
+  /// In en, this message translates to:
+  /// **'Generate more songs'**
+  String get generateMoreSongs;
+
+  /// Loading state message when searching and adding similar songs
+  ///
+  /// In en, this message translates to:
+  /// **'Finding similar songs…'**
+  String get generatingSimilarSongs;
+
+  /// Notification when similar songs are added to the queue
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 similar song added to queue} other{{count} similar songs added to queue}}'**
+  String similarSongsAdded(int count);
+
+  /// Notification when no similar songs could be found
+  ///
+  /// In en, this message translates to:
+  /// **'No similar songs found'**
+  String get noSimilarSongsFound;
+
+  /// Label for choosing audio quality for offline downloads
+  ///
+  /// In en, this message translates to:
+  /// **'Download Quality'**
+  String get downloadQuality;
+
+  /// Subtitle describing the download quality setting
+  ///
+  /// In en, this message translates to:
+  /// **'Audio quality for downloaded songs'**
+  String get downloadQualitySubtitle;
+
+  /// Header for visualizer section in display settings
+  ///
+  /// In en, this message translates to:
+  /// **'Music Visualizer'**
+  String get visualizerSection;
+
+  /// Toggle to enable music visualizer in Now Playing
+  ///
+  /// In en, this message translates to:
+  /// **'Music Visualizer'**
+  String get visualizerEnable;
+
+  /// Subtitle for music visualizer toggle
+  ///
+  /// In en, this message translates to:
+  /// **'Show real-time audio visualization in Now Playing'**
+  String get visualizerEnableSubtitle;
+
+  /// Label for visualizer style selector
+  ///
+  /// In en, this message translates to:
+  /// **'Visualizer Style'**
+  String get visualizerStyle;
+
+  /// Spectrum bars visualizer style
+  ///
+  /// In en, this message translates to:
+  /// **'Spectrum Bars'**
+  String get visualizerStyleBars;
+
+  /// Waveform visualizer style
+  ///
+  /// In en, this message translates to:
+  /// **'Waveform'**
+  String get visualizerStyleWave;
+
+  /// Radial ring visualizer style
+  ///
+  /// In en, this message translates to:
+  /// **'Radial Ring'**
+  String get visualizerStyleCircle;
+
+  /// Label for visualizer color mode selector
+  ///
+  /// In en, this message translates to:
+  /// **'Visualizer Colors'**
+  String get visualizerColorMode;
+
+  /// Use app accent color for visualizer
+  ///
+  /// In en, this message translates to:
+  /// **'Accent Color'**
+  String get visualizerColorAccent;
+
+  /// Use dynamic colors extracted from album artwork
+  ///
+  /// In en, this message translates to:
+  /// **'Album Artwork Palette'**
+  String get visualizerColorArtwork;
+
+  /// Rainbow gradient for visualizer
+  ///
+  /// In en, this message translates to:
+  /// **'Rainbow Spectrum'**
+  String get visualizerColorRainbow;
 }
 
 class _AppLocalizationsDelegate

@@ -2357,6 +2357,111 @@
   "@lyricsKeepScreenOnSubtitle": {
     "description": "Subtitle for keep screen on while viewing lyrics toggle"
   },
+  "lyricsTranslation": "Translate Lyrics",
+  "@lyricsTranslation": {
+    "description": "Toggle for inline translated lyrics"
+  },
+  "lyricsTranslationSubtitle": "Display line-by-line translation below original lyrics",
+  "@lyricsTranslationSubtitle": {
+    "description": "Subtitle for inline translated lyrics toggle"
+  },
+  "lyricsTranslationLanguage": "Translation Language",
+  "@lyricsTranslationLanguage": {
+    "description": "Target language for lyrics translation"
+  },
+  "translatingLyrics": "Translating lyrics...",
+  "@translatingLyrics": {
+    "description": "Status text while translating lyrics"
+  },
+  "translateLyricsTooltip": "Toggle lyrics translation",
+  "@translateLyricsTooltip": {
+    "description": "Tooltip for toggling lyrics translation"
+  },
+  "lidarrDiscoverySection": "LIDARR & MUSIC DISCOVERY",
+  "@lidarrDiscoverySection": {
+    "description": "Section title for Lidarr and music discovery settings"
+  },
+  "enableLidarr": "Enable Lidarr Integration",
+  "@enableLidarr": {
+    "description": "Toggle to enable Lidarr integration"
+  },
+  "lidarrSubtitle": "Search, monitor, and dispatch album downloads with your Lidarr instance",
+  "@lidarrSubtitle": {
+    "description": "Subtitle for Lidarr integration toggle"
+  },
+  "lidarrHost": "Lidarr Server URL",
+  "@lidarrHost": {
+    "description": "Label for Lidarr host URL setting"
+  },
+  "lidarrApiKey": "Lidarr API Key",
+  "@lidarrApiKey": {
+    "description": "Label for Lidarr API key setting"
+  },
+  "lidarrQualityProfile": "Quality Profile",
+  "@lidarrQualityProfile": {
+    "description": "Label for Lidarr quality profile setting"
+  },
+  "lidarrRootFolder": "Root Music Folder",
+  "@lidarrRootFolder": {
+    "description": "Label for Lidarr root folder setting"
+  },
+  "testConnection": "Test Connection",
+  "@testConnection": {
+    "description": "Button to test server connection"
+  },
+  "testingConnection": "Testing connection...",
+  "@testingConnection": {
+    "description": "Status text while testing connection"
+  },
+  "connectionSuccess": "Connected successfully! (v{version})",
+  "@connectionSuccess": {
+    "description": "Success message for server connection",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionFailed": "Connection failed",
+  "@connectionFailed": {
+    "description": "Error message when connection test fails"
+  },
+  "discoverSimilar": "Music Discovery",
+  "@discoverSimilar": {
+    "description": "Label for music discovery and recommendation feature"
+  },
+  "discoverSimilarSubtitle": "Discover similar artists and releases via ListenBrainz",
+  "@discoverSimilarSubtitle": {
+    "description": "Subtitle for music discovery feature"
+  },
+  "searchOnline": "Online Discovery",
+  "@searchOnline": {
+    "description": "Label for searching online music discovery"
+  },
+  "sendToLidarr": "Send to Lidarr",
+  "@sendToLidarr": {
+    "description": "Button to send an album to Lidarr"
+  },
+  "sentToLidarr": "Added to Lidarr! Starting search...",
+  "@sentToLidarr": {
+    "description": "Notification when album is added to Lidarr"
+  },
+  "failedToSendToLidarr": "Failed to add to Lidarr",
+  "@failedToSendToLidarr": {
+    "description": "Error when adding album to Lidarr fails"
+  },
+  "similarArtists": "Similar Artists",
+  "@similarArtists": {
+    "description": "Header for similar artists section"
+  },
+  "recommendedReleases": "Recommended Releases",
+  "@recommendedReleases": {
+    "description": "Header for recommended releases section"
+  },
+  "noReleasesFound": "No releases found",
+  "@noReleasesFound": {
+    "description": "Empty state when no releases are found"
+  },
   "hideWindowTitlebar": "Hide Window Titlebar / Decorations",
   "@hideWindowTitlebar": {
     "description": "Toggle to hide native desktop window titlebar"
@@ -3818,5 +3923,83 @@
   "spotverlayDescription": "If you want a beautiful and lightweight \"Made for Musly\" overlay, you can use Spotverlay (https://github.com/dddevid/Spotverlay)",
   "@spotverlayDescription": {
     "description": "Message recommending Spotverlay desktop overlay for Musly"
+  },
+  "removeFromQueue": "Remove from queue",
+  "@removeFromQueue": {
+    "description": "Tooltip and action to remove a song from the playback queue"
+  },
+  "generateMoreSongs": "Generate more songs",
+  "@generateMoreSongs": {
+    "description": "Button to generate and queue similar songs when queue is low"
+  },
+  "generatingSimilarSongs": "Finding similar songs…",
+  "@generatingSimilarSongs": {
+    "description": "Loading state message when searching and adding similar songs"
+  },
+  "similarSongsAdded": "{count, plural, =1{1 similar song added to queue} other{{count} similar songs added to queue}}",
+  "@similarSongsAdded": {
+    "description": "Notification when similar songs are added to the queue",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "noSimilarSongsFound": "No similar songs found",
+  "@noSimilarSongsFound": {
+    "description": "Notification when no similar songs could be found"
+  },
+  "downloadQuality": "Download Quality",
+  "@downloadQuality": {
+    "description": "Label for choosing audio quality for offline downloads"
+  },
+  "downloadQualitySubtitle": "Audio quality for downloaded songs",
+  "@downloadQualitySubtitle": {
+    "description": "Subtitle describing the download quality setting"
+  },
+  "visualizerSection": "Music Visualizer",
+  "@visualizerSection": {
+    "description": "Header for visualizer section in display settings"
+  },
+  "visualizerEnable": "Music Visualizer",
+  "@visualizerEnable": {
+    "description": "Toggle to enable music visualizer in Now Playing"
+  },
+  "visualizerEnableSubtitle": "Show real-time audio visualization in Now Playing",
+  "@visualizerEnableSubtitle": {
+    "description": "Subtitle for music visualizer toggle"
+  },
+  "visualizerStyle": "Visualizer Style",
+  "@visualizerStyle": {
+    "description": "Label for visualizer style selector"
+  },
+  "visualizerStyleBars": "Spectrum Bars",
+  "@visualizerStyleBars": {
+    "description": "Spectrum bars visualizer style"
+  },
+  "visualizerStyleWave": "Waveform",
+  "@visualizerStyleWave": {
+    "description": "Waveform visualizer style"
+  },
+  "visualizerStyleCircle": "Radial Ring",
+  "@visualizerStyleCircle": {
+    "description": "Radial ring visualizer style"
+  },
+  "visualizerColorMode": "Visualizer Colors",
+  "@visualizerColorMode": {
+    "description": "Label for visualizer color mode selector"
+  },
+  "visualizerColorAccent": "Accent Color",
+  "@visualizerColorAccent": {
+    "description": "Use app accent color for visualizer"
+  },
+  "visualizerColorArtwork": "Album Artwork Palette",
+  "@visualizerColorArtwork": {
+    "description": "Use dynamic colors extracted from album artwork"
+  },
+  "visualizerColorRainbow": "Rainbow Spectrum",
+  "@visualizerColorRainbow": {
+    "description": "Rainbow gradient for visualizer"
   }
 }

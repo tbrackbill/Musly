@@ -2047,6 +2047,86 @@ class AppLocalizationsIt extends AppLocalizations {
       'Evita che lo schermo si spenga durante la visualizzazione dei testi';
 
   @override
+  String get lyricsTranslation => 'Traduci testi';
+
+  @override
+  String get lyricsTranslationSubtitle =>
+      'Mostra la traduzione riga per riga sotto il testo originale';
+
+  @override
+  String get lyricsTranslationLanguage => 'Lingua di traduzione';
+
+  @override
+  String get translatingLyrics => 'Traduzione del testo in corso...';
+
+  @override
+  String get translateLyricsTooltip => 'Attiva/disattiva traduzione testi';
+
+  @override
+  String get lidarrDiscoverySection => 'LIDARR E SCOPERTA MUSICALE';
+
+  @override
+  String get enableLidarr => 'Abilita integrazione Lidarr';
+
+  @override
+  String get lidarrSubtitle =>
+      'Cerca, monitora e avvia il download di album tramite la tua istanza Lidarr';
+
+  @override
+  String get lidarrHost => 'URL Server Lidarr';
+
+  @override
+  String get lidarrApiKey => 'Chiave API Lidarr';
+
+  @override
+  String get lidarrQualityProfile => 'Profilo di qualità';
+
+  @override
+  String get lidarrRootFolder => 'Cartella musicale radice';
+
+  @override
+  String get testConnection => 'Verifica connessione';
+
+  @override
+  String get testingConnection => 'Verifica connessione in corso...';
+
+  @override
+  String connectionSuccess(String version) {
+    return 'Connesso con successo! (v$version)';
+  }
+
+  @override
+  String get connectionFailed => 'Connessione fallita';
+
+  @override
+  String get discoverSimilar => 'Scoperta musicale';
+
+  @override
+  String get discoverSimilarSubtitle =>
+      'Scopri artisti e uscite simili tramite ListenBrainz';
+
+  @override
+  String get searchOnline => 'Scopri online';
+
+  @override
+  String get sendToLidarr => 'Invia a Lidarr';
+
+  @override
+  String get sentToLidarr => 'Aggiunto a Lidarr! Avvio ricerca download...';
+
+  @override
+  String get failedToSendToLidarr => 'Impossibile aggiungere a Lidarr';
+
+  @override
+  String get similarArtists => 'Artisti simili';
+
+  @override
+  String get recommendedReleases => 'Uscite consigliate';
+
+  @override
+  String get noReleasesFound => 'Nessuna uscita trovata';
+
+  @override
   String get hideWindowTitlebar =>
       'Nascondi barra del titolo / decorazioni della finestra';
 
@@ -3163,4 +3243,67 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get spotverlayDescription =>
       'Se desideri un overlay bello e leggero \"Made for Musly\", puoi utilizzare Spotverlay (https://github.com/dddevid/Spotverlay)';
+
+  @override
+  String get removeFromQueue => 'Rimuovi dalla coda';
+
+  @override
+  String get generateMoreSongs => 'Genera altre canzoni';
+
+  @override
+  String get generatingSimilarSongs => 'Ricerca canzoni simili…';
+
+  @override
+  String similarSongsAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count canzoni simili aggiunte alla coda',
+      one: '1 canzone simile aggiunta alla coda',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noSimilarSongsFound => 'Nessuna canzone simile trovata';
+
+  @override
+  String get downloadQuality => 'Qualità download';
+
+  @override
+  String get downloadQualitySubtitle => 'Qualità audio per i brani scaricati';
+
+  @override
+  String get visualizerSection => 'Visualizzatore Musicale';
+
+  @override
+  String get visualizerEnable => 'Visualizzatore musicale';
+
+  @override
+  String get visualizerEnableSubtitle =>
+      'Mostra la visualizzazione audio in tempo reale nella schermata In riproduzione';
+
+  @override
+  String get visualizerStyle => 'Stile visualizzatore';
+
+  @override
+  String get visualizerStyleBars => 'Barre dello spettro';
+
+  @override
+  String get visualizerStyleWave => 'Forma d\'onda';
+
+  @override
+  String get visualizerStyleCircle => 'Anello radiale';
+
+  @override
+  String get visualizerColorMode => 'Colori visualizzatore';
+
+  @override
+  String get visualizerColorAccent => 'Colore accento';
+
+  @override
+  String get visualizerColorArtwork => 'Palette copertina album';
+
+  @override
+  String get visualizerColorRainbow => 'Spettro arcobaleno';
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -23,9 +24,24 @@ class AuthProvider extends ChangeNotifier {
   String? _error;
   ServerConfig? _config;
   bool _hasOfflineContent = false;
+  bool _disposed = false;
+  final _savedConfigLoaded = Completer<void>();
 
   AuthProvider(this._subsonicService, this._storageService) {
     _loadSavedConfig();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
   }
 
   AuthState get state => _state;
@@ -35,8 +51,30 @@ class AuthProvider extends ChangeNotifier {
   bool get hasOfflineContent => _hasOfflineContent;
   bool get isLocalOnlyMode => _config?.serverType == 'local';
 
+  /// Completes once the server saved by the previous session, if any, has been
+  /// handed to [SubsonicService], or once it is known there is none.
+  ///
+  /// Includes SubsonicService's LAN check, so a restored track streams from
+  /// the same address as any other: up to 3 s when the saved LAN address
+  /// doesn't answer. Doesn't wait for the server ping, which can take 30 s.
+  /// PlayerProvider holds back media commands that start the app until then.
+  Future<void> get savedConfigLoaded => _savedConfigLoaded.future;
+
+  void _completeSavedConfigLoaded() {
+    if (!_savedConfigLoaded.isCompleted) _savedConfigLoaded.complete();
+  }
+
   Future<void> _loadSavedConfig() async {
+    try {
+      await _restoreSavedConfig();
+    } finally {
+      _completeSavedConfigLoaded();
+    }
+  }
+
+  Future<void> _restoreSavedConfig() async {
     final config = await _storageService.getServerConfig();
+    if (_config != null && _config != config) return;
     if (config != null && config.isValid) {
       _config = config;
 
@@ -48,56 +86,108 @@ class AuthProvider extends ChangeNotifier {
       }
 
       await _subsonicService.configure(config);
+      _completeSavedConfigLoaded();
+      if (_config != config) return;
       await _verifyConnection();
     } else {
+      if (_config != null) return;
       _state = AuthState.unauthenticated;
       notifyListeners();
     }
   }
 
   Future<void> _verifyConnection() async {
+    final targetConfig = _config;
     _state = AuthState.authenticating;
     notifyListeners();
 
     PingResult? pingResult;
+    Future<PingResult>? stillPinging;
     const maxAttempts = 3;
     for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-      pingResult = await _subsonicService.pingWithError().timeout(
-            const Duration(seconds: 10),
-            onTimeout: () =>
-                PingResult(success: false, error: 'Connection timed out'),
+      if (_config != targetConfig) return;
+      var timedOut = false;
+      final ping = _subsonicService.pingWithError();
+      pingResult = await ping.timeout(
+            const Duration(seconds: 7),
+            onTimeout: () {
+              timedOut = true;
+              return PingResult(success: false, error: 'Connection timed out');
+            },
           );
-      if (pingResult.success) break;
+      if (_config != targetConfig) return;
+      // Retry only a ping that failed (e.g. the network was still coming
+      // up), not one that timed out: a new one would most likely hang too,
+      // only delaying the offer of offline mode, while this one may still
+      // get an answer (see _useLateAnswer). 7 s still covers Android's DNS
+      // resolver resending a lost query after 5 s.
+      if (timedOut) stillPinging = ping;
+      if (pingResult.success || timedOut) break;
       if (attempt < maxAttempts) {
         await Future.delayed(const Duration(seconds: 2));
       }
     }
 
-    if (pingResult != null && pingResult.success) {
-      if (_config != null) {
-        final updatedConfig = _config!.copyWith(
-          serverType: pingResult.serverType,
-          serverVersion: pingResult.serverVersion,
-        );
-        if (updatedConfig.serverType != _config!.serverType ||
-            updatedConfig.serverVersion != _config!.serverVersion) {
-          _config = updatedConfig;
-          await _storageService.saveServerConfig(updatedConfig);
-        }
-      }
-      _state = AuthState.authenticated;
+    if (_config != targetConfig) return;
 
-      final offlineService = OfflineService();
-      await offlineService.initialize();
-      offlineService.flushPendingScrobbles(_subsonicService).catchError(
-            (e) => debugPrint('Error flushing pending scrobbles: $e'),
-          );
+    if (pingResult != null && pingResult.success) {
+      if (!await _onServerReached(pingResult, targetConfig)) return;
     } else {
       final offlineService = OfflineService();
       await offlineService.initialize();
+      if (_config != targetConfig) return;
       _hasOfflineContent = offlineService.getDownloadedCount() > 0;
       _state = AuthState.serverUnreachable;
     }
+    notifyListeners();
+    if (stillPinging != null) {
+      unawaited(_useLateAnswer(stillPinging, targetConfig));
+    }
+  }
+
+  /// Records a successful ping. False if the profile changed meanwhile.
+  Future<bool> _onServerReached(
+      PingResult pingResult, ServerConfig? targetConfig) async {
+    if (_config != null) {
+      final updatedConfig = _config!.copyWith(
+        serverType: pingResult.serverType,
+        serverVersion: pingResult.serverVersion,
+      );
+      if (updatedConfig.serverType != _config!.serverType ||
+          updatedConfig.serverVersion != _config!.serverVersion) {
+        _config = updatedConfig;
+        await _storageService.saveServerConfig(updatedConfig);
+      }
+    }
+    _state = AuthState.authenticated;
+
+    final offlineService = OfflineService();
+    await offlineService.initialize();
+    if (_config != targetConfig) return false;
+    offlineService.flushPendingScrobbles(_subsonicService).catchError(
+          (e) => debugPrint('Error flushing pending scrobbles: $e'),
+        );
+    return true;
+  }
+
+  /// A ping that timed out is often from a server that is slow to wake (a
+  /// sleeping disk, a VPN handshake), not one that is down, and it keeps
+  /// running. If it succeeds while "Cannot reach server" is still showing for
+  /// the same profile, connect then.
+  Future<void> _useLateAnswer(
+      Future<PingResult> ping, ServerConfig? targetConfig) async {
+    final PingResult result;
+    try {
+      result = await ping;
+    } catch (_) {
+      return;
+    }
+    if (!result.success ||
+        _config != targetConfig ||
+        _state != AuthState.serverUnreachable) {
+      return;
+    }
+    if (!await _onServerReached(result, targetConfig)) return;
     notifyListeners();
   }
 

@@ -49,19 +49,23 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
 
   SubsonicService get subsonicService => _subsonicService;
   bool get isLocalOnlyMode => _localOnlyMode;
+  @override
   bool get isServerOfflineMode => _serverOfflineMode;
   bool get mergeLocalLibrary => _mergeLocalLibrary;
   List<Album> get recentAlbums => _recentAlbums;
   List<Album> get frequentAlbums => _frequentAlbums;
   List<Album> get newestAlbums => _newestAlbums;
   List<Album> get randomAlbums => _randomAlbums;
+  @override
   List<Playlist> get playlists => _playlists;
   List<Song> get randomSongs => _randomSongs;
   List<String> get genres => _genres;
+  @override
   List<Genre> get richGenres => _richGenres;
   SearchResult? get starred => _starred;
   bool get isLoading => _isLoading;
   bool get isBackgroundSyncing => _isBackgroundSyncing;
+  @override
   bool get isInitialized => _isInitialized;
   String? get error => _error;
 
@@ -196,6 +200,7 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
     return _mergedArtistsCache!;
   }
 
+  @override
   Future<void> initialize() async {
     if (_isInitialized) return;
 
@@ -718,6 +723,7 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
     } catch (_) {}
   }
 
+  @override
   Future<List<Album>> getArtistAlbums(String artistId) async {
     if (_localOnlyMode && _localMusicService != null) {
       return _localMusicService!.getAlbumsByArtist(artistId);
@@ -729,6 +735,7 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
     }
   }
 
+  @override
   Future<List<Song>> getAlbumSongs(String albumId) async {
     if (_localOnlyMode && _localMusicService != null) {
       return _localMusicService!.getSongsByAlbum(albumId);
@@ -738,6 +745,17 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
     } catch (_) {
       return [];
     }
+  }
+
+  /// [cached] as read from the playlist cache, with its tracks filled in from
+  /// the offline store when the cache has none. The playlist list endpoint
+  /// returns no tracks, so a downloaded playlist not opened since the cache
+  /// was last written would otherwise show as empty offline.
+  Playlist _withDownloadedTracks(Playlist cached) {
+    if (cached.songs != null && cached.songs!.isNotEmpty) return cached;
+    final tracks = OfflineService().getPlaylistTracks(cached.id);
+    if (tracks == null || tracks.isEmpty) return cached;
+    return cached.copyWith(songs: tracks);
   }
 
   @override
@@ -750,7 +768,7 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
           orElse: () => throw Exception('Playlist not available offline'),
         ),
       );
-      return cached;
+      return _withDownloadedTracks(cached);
     }
 
     try {
@@ -770,12 +788,18 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
       _cachedPlaylists = List.from(_playlists);
       _saveCachedData();
       notifyListeners();
+      final songs = playlist.songs;
+      if (songs != null && songs.isNotEmpty) {
+        OfflineService()
+            .refreshPlaylistTracks(playlistId, songs)
+            .catchError((e) => debugPrint('Error storing playlist tracks: $e'));
+      }
       return playlist;
     } catch (e) {
-      final cachedPlaylist = _playlists.firstWhere(
+      final cachedPlaylist = _withDownloadedTracks(_playlists.firstWhere(
         (playlist) => playlist.id == playlistId,
         orElse: () => throw e,
-      );
+      ));
 
       if (cachedPlaylist.songs != null && cachedPlaylist.songs!.isNotEmpty) {
         return cachedPlaylist;
@@ -838,6 +862,13 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
     await _subsonicService.updatePlaylist(
       playlistId: playlistId,
       songIdsToAdd: [songId],
+    );
+  }
+
+  Future<void> removeSongFromPlaylist(String playlistId, int songIndex) async {
+    await _subsonicService.updatePlaylist(
+      playlistId: playlistId,
+      songIndexesToRemove: [songIndex],
     );
   }
 

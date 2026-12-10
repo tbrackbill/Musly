@@ -86,29 +86,39 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
     final l10n = AppLocalizations.of(context)!;
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF282828),
-        title: const Text('Disconnect', style: TextStyle(color: Colors.white)),
-        content: const Text(
-          'Are you sure you want to disconnect from this server?',
-          style: TextStyle(color: Color(0xFFB3B3B3)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancel,
-                style: const TextStyle(color: Color(0xFFB3B3B3))),
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF282828) : Colors.white,
+          title: Text('Disconnect',
+              style: TextStyle(
+                  color: isDark ? Colors.white : Colors.black87,
+                  fontWeight: FontWeight.bold)),
+          content: Text(
+            'Are you sure you want to disconnect from this server?',
+            style: TextStyle(
+                color: isDark ? const Color(0xFFB3B3B3) : const Color(0xFF636366)),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFA243C),
-              foregroundColor: Colors.white,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.cancel,
+                  style: TextStyle(
+                      color: isDark
+                          ? const Color(0xFFB3B3B3)
+                          : const Color(0xFF636366))),
             ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Disconnect'),
-          ),
-        ],
-      ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFA243C),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Disconnect'),
+            ),
+          ],
+        );
+      },
     );
 
     if (confirm == true && mounted) {
@@ -176,7 +186,7 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
           Container(
             height: 1,
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: const Color(0xFF1A1A1A),
+            color: isDark ? const Color(0xFF1A1A1A) : theme.dividerColor,
           ),
           _LibrarySection(
             isCollapsed: _isCollapsed,
@@ -199,6 +209,11 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
                 onTap: _navigateToRadio,
               );
             },
+          ),
+          Container(
+            height: 1,
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            color: isDark ? const Color(0xFF1A1A1A) : theme.dividerColor,
           ),
           _DisconnectButton(
             isCollapsed: _isCollapsed,
@@ -229,35 +244,50 @@ class _LogoRow extends StatelessWidget {
         isCollapsed ? 0 : 16,
         14,
       ),
-      child: isCollapsed
-          ? Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.asset('assets/logo.png', width: 32, height: 32),
-              ),
-            )
-          : Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.asset('assets/logo.png', width: 32, height: 32),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Musly',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
-                      letterSpacing: -0.3,
+      child: Row(
+        mainAxisAlignment:
+            isCollapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.asset('assets/logo.png', width: 32, height: 32),
+          ),
+          ClipRect(
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: const Cubic(0.23, 1, 0.32, 1),
+              alignment: Alignment.centerLeft,
+              child: isCollapsed
+                  ? const SizedBox.shrink()
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(width: 12),
+                        AnimatedOpacity(
+                          duration: const Duration(milliseconds: 160),
+                          curve: Curves.easeOut,
+                          opacity: isCollapsed ? 0.0 : 1.0,
+                          child: Text(
+                            'Musly',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Colors.white
+                                  : Colors.black,
+                              letterSpacing: -0.3,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
             ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -290,9 +320,11 @@ class _NavItemState extends State<_NavItem> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeColor = isDark ? Colors.white : Colors.black;
+    final inactiveColor =
+        isDark ? const Color(0xFF9CA3AF) : const Color(0xFF636366);
     final textColor = widget.isSelected
         ? activeColor
-        : (_isHovered ? activeColor : const Color(0xFF9CA3AF));
+        : (_isHovered ? activeColor : inactiveColor);
     final bgColor = widget.isSelected
         ? activeColor.withValues(alpha: 0.10)
         : (_isHovered
@@ -318,36 +350,50 @@ class _NavItemState extends State<_NavItem> {
           ),
           alignment:
               widget.isCollapsed ? Alignment.center : Alignment.centerLeft,
-          child: widget.isCollapsed
-              ? Icon(
-                  widget.isSelected ? widget.activeIcon : widget.icon,
-                  color: textColor,
-                  size: 20,
-                )
-              : Row(
-                  children: [
-                    Icon(
-                      widget.isSelected ? widget.activeIcon : widget.icon,
-                      color: textColor,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        widget.label,
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 14,
-                          fontWeight: widget.isSelected
-                              ? FontWeight.bold
-                              : FontWeight.w500,
+          child: Row(
+            mainAxisAlignment: widget.isCollapsed
+                ? MainAxisAlignment.center
+                : MainAxisAlignment.start,
+            children: [
+              Icon(
+                widget.isSelected ? widget.activeIcon : widget.icon,
+                color: textColor,
+                size: 20,
+              ),
+              ClipRect(
+                child: AnimatedSize(
+                  duration: const Duration(milliseconds: 200),
+                  curve: const Cubic(0.23, 1, 0.32, 1),
+                  alignment: Alignment.centerLeft,
+                  child: widget.isCollapsed
+                      ? const SizedBox.shrink()
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(width: 12),
+                            AnimatedOpacity(
+                              duration: const Duration(milliseconds: 160),
+                              curve: Curves.easeOut,
+                              opacity: widget.isCollapsed ? 0.0 : 1.0,
+                              child: Text(
+                                widget.label,
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: 14,
+                                  fontWeight: widget.isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
                 ),
+              ),
+            ],
+          ),
         ),
         ),
       ),
@@ -385,11 +431,13 @@ class _LibrarySection extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(24, 4, 16, 6),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'YOUR LIBRARY',
                       style: TextStyle(
-                        color: Color(0xFF6B7280),
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF9CA3AF)
+                            : const Color(0xFF636366),
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.0,
@@ -402,12 +450,14 @@ class _LibrarySection extends StatelessWidget {
                       onTap: () => ImportPlaylistDialog.show(context),
                       borderRadius: BorderRadius.circular(50),
                       hoverColor: Colors.white.withValues(alpha: 0.1),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
                         child: Icon(
                           CupertinoIcons.square_arrow_down,
                           size: 16,
-                          color: Color(0xFF9CA3AF),
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF9CA3AF)
+                              : const Color(0xFF636366),
                         ),
                       ),
                     ),
@@ -419,12 +469,14 @@ class _LibrarySection extends StatelessWidget {
                       onTap: () => _showCreatePlaylist(context),
                       borderRadius: BorderRadius.circular(50),
                       hoverColor: Colors.white.withValues(alpha: 0.1),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
                         child: Icon(
                           Icons.add_rounded,
                           size: 18,
-                          color: Color(0xFF9CA3AF),
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF9CA3AF)
+                              : const Color(0xFF636366),
                         ),
                       ),
                     ),
@@ -648,8 +700,10 @@ class _PlaylistTileState extends State<_PlaylistTile> {
                     if (widget.playlist.songCount != null)
                       Text(
                         '${widget.playlist.songCount} songs',
-                        style: const TextStyle(
-                          color: Color(0xFF6B7280),
+                        style: TextStyle(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF9CA3AF)
+                              : const Color(0xFF636366),
                           fontSize: 11,
                         ),
                         maxLines: 1,
@@ -661,7 +715,9 @@ class _PlaylistTileState extends State<_PlaylistTile> {
               if (_isHovered)
                 IconButton(
                   icon: const Icon(Icons.more_vert, size: 16),
-                  color: const Color(0xFF9CA3AF),
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFF9CA3AF)
+                      : const Color(0xFF636366),
                   padding: EdgeInsets.zero,
                   constraints:
                       const BoxConstraints(minWidth: 24, minHeight: 24),
@@ -695,7 +751,8 @@ class _DisconnectButtonState extends State<_DisconnectButton> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hoverColor = isDark ? Colors.white : Colors.black;
-    final defaultColor = const Color(0xFF9CA3AF);
+    final defaultColor =
+        isDark ? const Color(0xFF9CA3AF) : const Color(0xFF636366);
     
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -759,6 +816,10 @@ class _CollapseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconTextColor =
+        isDark ? const Color(0xFF9CA3AF) : const Color(0xFF636366);
+
     return Tooltip(
       message: isCollapsed ? expandLabel : '',
       waitDuration: const Duration(milliseconds: 400),
@@ -778,15 +839,15 @@ class _CollapseButton extends StatelessWidget {
                 isCollapsed
                     ? Icons.keyboard_double_arrow_right_rounded
                     : Icons.keyboard_double_arrow_left_rounded,
-                color: const Color(0xFF6B7280),
+                color: iconTextColor,
                 size: 18,
               ),
               if (!isCollapsed) ...[
                 const SizedBox(width: 10),
                 Text(
                   label,
-                  style: const TextStyle(
-                    color: Color(0xFF6B7280),
+                  style: TextStyle(
+                    color: iconTextColor,
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                   ),

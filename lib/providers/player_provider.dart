@@ -185,7 +185,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       } catch (_) {}
     }
 
-    _restoreQueueState();
+    _queueRestored = _restoreQueueState();
 
     WidgetsBinding.instance.addObserver(this);
   }
@@ -200,15 +200,58 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
   }
 
+  /// Completes once the queue saved by the previous session is back.
+  late final Future<void> _queueRestored;
+
+  /// Completes once OfflineService knows which songs are downloaded. Until
+  /// then a downloaded track would be streamed instead of played from disk.
+  late final Future<void> _offlineIndexed;
+
+  Future<void> _serverConfigLoaded = Future<void>.value();
+
+  /// Media commands that start the app also wait for [loaded], so a restored
+  /// streamed track has a server to stream from. main() passes
+  /// [AuthProvider.savedConfigLoaded]; without it nothing extra is awaited.
+  void setServerConfigLoaded(Future<void> loaded) =>
+      _serverConfigLoaded = loaded;
+
+  /// Runs a media-session command only once the saved queue is restored, the
+  /// saved server config is loaded and the downloaded songs are indexed.
+  ///
+  /// A media button can be what starts the app: a car head unit or a watch
+  /// pressing play while Musly is not running makes Android start the process
+  /// to deliver it, and the press arrives as soon as these callbacks are wired.
+  /// Run before the restore finishes, play() finds no current song; before the
+  /// server config is loaded, a streamed track fails with "Server not
+  /// configured"; before the offline index, a downloaded track is streamed.
+  /// Commands held here start in the order they arrived. As with any two
+  /// commands, they are not serialised once running: play() awaits playback
+  /// itself, so chaining a later pause behind it would never let it run.
+  Future<void> Function() _afterStartup(Future<void> Function() command) =>
+      () async {
+        await _startupLoaded();
+        await command();
+      };
+
+  Future<void> _startupLoaded() async {
+    await _queueRestored;
+    await _serverConfigLoaded;
+    await _offlineIndexed;
+  }
+
   void _wireAudioHandlerCallbacks() {
-    _audioHandler.onPlay = play;
-    _audioHandler.onPause = pause;
-    _audioHandler.onStop = stop;
-    _audioHandler.onSkipNext = skipNext;
-    _audioHandler.onSkipPrevious = skipPrevious;
-    _audioHandler.onSeekTo = seek;
-    _audioHandler.onTogglePlayPause = togglePlayPause;
+    _audioHandler.onPlay = _afterStartup(play);
+    _audioHandler.onPause = _afterStartup(pause);
+    _audioHandler.onStop = _afterStartup(stop);
+    _audioHandler.onSkipNext = _afterStartup(skipNext);
+    _audioHandler.onSkipPrevious = _afterStartup(skipPrevious);
+    _audioHandler.onSeekTo = (position) async {
+      await _startupLoaded();
+      await seek(position);
+    };
+    _audioHandler.onTogglePlayPause = _afterStartup(togglePlayPause);
     _audioHandler.onSetRemoteVolume = _onRemoteVolumeChange;
+    _audioHandler.onIdleTimeout = _onIdleTimeout;
     _audioHandler.onSetRepeatMode = (mode) {
       switch (mode) {
         case AudioServiceRepeatMode.none:
@@ -227,6 +270,107 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       final enabled = mode != AudioServiceShuffleMode.none;
       toggleShuffle(forceValue: enabled);
     };
+  }
+
+  /// Playback has been stopped long enough that the Android wake lock is about
+  /// to be released, after which nothing keeps a DLNA poll alive in the
+  /// background. Stop polling but stay on the renderer: the media session
+  /// stays remote, so the system volume slider still drives the speaker and
+  /// the next play resumes there, through [_resumeIdleRenderer].
+  Future<void> _onIdleTimeout() async {
+    if (_upnpService.isConnected) _upnpService.suspendPolling();
+  }
+
+  /// How long an idle renderer is retried before it is given up for gone.
+  /// Wi-Fi can take a moment to come back after the device has been asleep,
+  /// and an unreachable address often fails at once, so this is a time budget
+  /// rather than a number of attempts.
+  static const _idleRendererPatience = Duration(seconds: 8);
+
+  /// How long, after Play, to wait for an idle renderer to report PLAYING.
+  static const _idleResumeConfirm = Duration(seconds: 5);
+
+  Future<void>? _idleResume;
+
+  /// Nothing has watched the renderer since [_onIdleTimeout]. It may have
+  /// dropped the track (standby, another controller) or gone away, so look
+  /// before sending Play. A second play while one check runs joins it.
+  Future<void> _resumeIdleRenderer() => _idleResume ??=
+      _checkIdleRenderer().whenComplete(() => _idleResume = null);
+
+  /// Paused, switched renderer, or disconnected while we were asking.
+  bool get _idleResumeAbandoned =>
+      !_isPlaying || !_upnpService.pollingSuspended;
+
+  Future<void> _checkIdleRenderer() async {
+    final sw = Stopwatch()..start();
+    UpnpPlaybackState? state;
+    while (true) {
+      state = await _upnpService.getPlaybackState();
+      if (_idleResumeAbandoned) return;
+      if (state != null || sw.elapsed >= _idleRendererPatience) break;
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (_idleResumeAbandoned) return;
+    }
+
+    if (state == null) {
+      // Staying paused beats a press meant for the speaker starting the phone.
+      debugPrint('UPnP: renderer unreachable after the idle timeout '
+          '— staying paused');
+      _upnpService.disconnect();
+      await _onUpnpRendererLost();
+      return;
+    }
+
+    final song = _currentSong;
+    if (_rendererHasOurTrack(state) || song == null) {
+      // The poll stays off until the renderer confirms: a renderer that lost
+      // its stream during the pause goes to STOPPED on Play, and the poll would
+      // take that for the end of the track and skip to the next song.
+      await _upnpService.play(resumePolling: false);
+      if (await _idleRendererStartedPlaying() || song == null) return;
+    }
+
+    final resumeAt = _position;
+    debugPrint('UPnP: renderer dropped our track while idle '
+        '(state=${state.transportState}) — reloading at '
+        '${resumeAt.inSeconds}s');
+    // As on connect: playSong treats the current song as a resume, not a load.
+    _currentSong = null;
+    await playSong(song, startIndex: _currentIndex, initialPosition: resumeAt);
+  }
+
+  /// Still on the track we left it on, or on the one pre-queued after it,
+  /// which the poll follows once it resumes.
+  bool _rendererHasOurTrack(UpnpPlaybackState state) {
+    if (state.transportState == 'STOPPED' ||
+        state.transportState == 'NO_MEDIA_PRESENT') {
+      return false;
+    }
+    final uri = state.trackUri;
+    if (uri == null || uri.isEmpty || _currentUpnpTrackUrl == null) return true;
+    final canonical = UpnpService.canonicalUri(uri);
+    return canonical == _currentUpnpTrackUrl || canonical == _nextUpnpTrackUrl;
+  }
+
+  /// After Play to an idle renderer, waits for it to report PLAYING and then
+  /// resumes the poll. False if it stopped instead, so the song is reloaded.
+  Future<bool> _idleRendererStartedPlaying() async {
+    final sw = Stopwatch()..start();
+    while (sw.elapsed < _idleResumeConfirm) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (_idleResumeAbandoned) return true;
+      final state = await _upnpService.getPlaybackState();
+      if (_idleResumeAbandoned) return true;
+      if (state == null || state.transportState == 'TRANSITIONING') continue;
+      if (state.transportState == 'PLAYING') break;
+      if (state.transportState == 'STOPPED' ||
+          state.transportState == 'NO_MEDIA_PRESENT') {
+        return false;
+      }
+    }
+    _upnpService.resumePolling();
+    return true;
   }
 
   void _saveQueueState() {
@@ -777,13 +921,19 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     final targetPitch = _pitchCorrection ? 1.0 : _playbackSpeed;
     _pitch = targetPitch.clamp(0.5, 2.0);
 
-    final success = await _audioHandler.setPlaybackParameters(
-      _playbackSpeed,
-      _pitch,
-    );
-    if (!success) {
-      await _audioPlayer.setSpeed(_playbackSpeed);
+    await _audioPlayer.setSpeed(_playbackSpeed);
+    try {
+      await _audioPlayer.setPitch(_pitch);
+    } catch (e) {
+      debugPrint('[PlayerProvider] setPitch error: $e');
     }
+
+    try {
+      await _audioHandler.setPlaybackParameters(
+        _playbackSpeed,
+        _pitch,
+      );
+    } catch (_) {}
 
     notifyListeners();
   }
@@ -791,13 +941,18 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   Future<void> setPitch(double pitch) async {
     _pitch = pitch.clamp(0.5, 2.0);
 
-    final success = await _audioHandler.setPlaybackParameters(
-      _playbackSpeed,
-      _pitch,
-    );
-    if (!success) {
-      await _audioPlayer.setSpeed(_playbackSpeed);
+    try {
+      await _audioPlayer.setPitch(_pitch);
+    } catch (e) {
+      debugPrint('[PlayerProvider] setPitch error: $e');
     }
+
+    try {
+      await _audioHandler.setPlaybackParameters(
+        _playbackSpeed,
+        _pitch,
+      );
+    } catch (_) {}
 
     notifyListeners();
   }
@@ -807,13 +962,18 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     final targetPitch = _pitchCorrection ? 1.0 : _playbackSpeed;
     _pitch = targetPitch.clamp(0.5, 2.0);
 
-    final success = await _audioHandler.setPlaybackParameters(
-      _playbackSpeed,
-      _pitch,
-    );
-    if (!success) {
-      await _audioPlayer.setSpeed(_playbackSpeed);
+    try {
+      await _audioPlayer.setPitch(_pitch);
+    } catch (e) {
+      debugPrint('[PlayerProvider] setPitch error: $e');
     }
+
+    try {
+      await _audioHandler.setPlaybackParameters(
+        _playbackSpeed,
+        _pitch,
+      );
+    } catch (_) {}
 
     notifyListeners();
   }
@@ -919,8 +1079,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       notifyListeners();
     });
 
-    _offlineService.initialize().then((_) {
+    _offlineIndexed = _offlineService.initialize().then((_) {
       _offlineService.resumeIncompleteDownloads(_subsonicService);
+    }).catchError((Object e) {
+      debugPrint('[Player] Offline index failed: $e');
     });
 
     _storageService.getRepeatMode().then((saved) {
@@ -1057,6 +1219,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
   bool _wasPlayingBeforeInterruption = false;
   bool _isManuallyPaused = false;
+
+  /// Set by stop() and cleared when play() starts, so a stop that lands while
+  /// play() is loading the track wins. Separate from [_isManuallyPaused]:
+  /// playSong() starts playback without play(), so that flag would stay set
+  /// and block resuming after the next call or navigation prompt.
+  bool _stopRequested = false;
 
   Future<void> _fadeOutAndPause() async {
     try {
@@ -1578,6 +1746,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         return;
       } else {
         _isCrossfadingOut = false;
+        _localSourceStale = false;
 
         final youtubeSource = song.isLocal != true
             ? await _subsonicService.getYoutubeAudioSource(song)
@@ -1645,7 +1814,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
           if (song.isLocal == true ||
               _offlineService.getLocalPath(song.id) != null) {
             await _audioPlayer.setUrl(playUrl);
-          } else {
+          } else if (_transcodingService.enabled && !_gaplessEnabled) {
             final cacheDir = await getTemporaryDirectory();
             final cacheFile = File(
               '${cacheDir.path}/musly_stream_${song.id.hashCode}.tmp',
@@ -1655,6 +1824,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
               LockCachingAudioSource(
                 Uri.parse(playUrl),
                 cacheFile: cacheFile,
+                tag: song.id,
+              ),
+            );
+          } else {
+            await _audioPlayer.setAudioSource(
+              AudioSource.uri(
+                Uri.parse(playUrl),
                 tag: song.id,
               ),
             );
@@ -1777,6 +1953,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   @override
   Future<void> play() async {
     _isManuallyPaused = false;
+    _stopRequested = false;
     _wasPlayingBeforeInterruption = false;
 
     if (_jukeboxService.enabled) {
@@ -1800,7 +1977,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       _isPlaying = true;
       notifyListeners();
       _updateAndroidAuto();
-      await _upnpService.play();
+      if (_upnpService.pollingSuspended) {
+        await _resumeIdleRenderer();
+      } else {
+        await _upnpService.play();
+      }
       return;
     } else {
       _isPlaying = true;
@@ -1808,14 +1989,34 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       _updateAndroidAuto();
 
       if (_currentSong != null &&
-          (_audioPlayer.audioSource == null ||
+          (_localSourceStale ||
+              _audioPlayer.audioSource == null ||
               _audioPlayer.processingState == ProcessingState.idle ||
               _audioPlayer.processingState == ProcessingState.completed)) {
         await _prepareCurrentSong();
       }
+      // Nothing to play (empty queue) or the track failed to load. Calling
+      // play() anyway leaves just_audio "playing" an empty player: the media
+      // session then shows a pause button that does nothing, and a car or
+      // watch play/pause press, which audio_service turns into a toggle, has
+      // nothing to pause. A radio station has no current song: just_audio
+      // reloads its stream itself when play() is called after a stop.
+      if (!_isPlayingRadio &&
+          _audioPlayer.processingState == ProcessingState.idle) {
+        _isPlaying = false;
+        notifyListeners();
+        _updateAndroidAuto();
+        return;
+      }
+      // A pause or stop that arrived while the track was loading wins: it had
+      // nothing to act on yet. Media commands held at startup arrive together.
+      // Checked before taking audio focus, which would pause another app, and
+      // again before each play below.
+      if (_isManuallyPaused || _stopRequested) return;
       await _ensureAudioFocus(() async {
         try {
           await _applyReplayGain(_currentSong);
+          if (_isManuallyPaused || _stopRequested) return;
           await _audioPlayer.play();
           await _fadeIn();
         } catch (e) {
@@ -1823,6 +2024,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
           if (_currentSong != null) {
             await _prepareCurrentSong();
             await _applyReplayGain(_currentSong);
+            if (_isManuallyPaused || _stopRequested) return;
             await _audioPlayer.play();
             await _fadeIn();
           }
@@ -1870,6 +2072,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   }
 
   Future<void> stop() async {
+    // Like a pause, a stop wins over a local play() still loading the track.
+    _stopRequested = true;
     if (_castService.isConnected) {
       await _castService.stop();
     } else if (_upnpService.isConnected) {
@@ -1992,7 +2196,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       await _upnpService.seek(position);
       return;
     } else {
-      await _audioPlayer.seek(position);
+      if (_concatenatingSource != null && _currentIndex >= 0) {
+        await _audioPlayer.seek(position, index: _currentIndex);
+      } else {
+        await _audioPlayer.seek(position);
+      }
     }
   }
 
@@ -2302,7 +2510,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
           debugPrint('Error removing from concatenating source: $e');
         }
       }
-      if (index < _currentIndex) {
+      if (_queue.isEmpty) {
+        _currentIndex = -1;
+        _currentSong = null;
+        _audioPlayer.stop();
+        _isPlaying = false;
+        _position = Duration.zero;
+      } else if (index < _currentIndex) {
         _currentIndex--;
       } else if (index == _currentIndex && _queue.isNotEmpty) {
         if (_currentIndex >= _queue.length) {
@@ -2319,6 +2533,29 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       _saveQueueState();
       notifyListeners();
     }
+  }
+
+  bool _isGeneratingSimilarSongs = false;
+  bool get isGeneratingSimilarSongs => _isGeneratingSimilarSongs;
+
+  Future<int> generateSimilarSongs({Song? seedSong}) async {
+    if (_isGeneratingSimilarSongs) return 0;
+    final song = seedSong ?? _currentSong ?? (_queue.isNotEmpty ? _queue.first : null);
+    if (song == null) return 0;
+
+    _isGeneratingSimilarSongs = true;
+    notifyListeners();
+
+    final prevLength = _queue.length;
+    try {
+      await _fetchAndQueueRadioTracks(song, isRefill: true);
+    } catch (e) {
+      debugPrint('[Player] generateSimilarSongs failed: $e');
+    } finally {
+      _isGeneratingSimilarSongs = false;
+      notifyListeners();
+    }
+    return _queue.length - prevLength;
   }
 
   void clearQueue() {
@@ -2552,15 +2789,19 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     if (_currentSong == null) return;
 
     if (_jukeboxService.enabled) return;
+    // Loading a source reports position 0 to the position listener, which
+    // overwrites _position before the seek below could use it.
+    final resumeAt = _position;
     try {
       if (_subsonicService.isYoutube && _currentSong!.isLocal != true) {
         final ytSource =
             await _subsonicService.getYoutubeAudioSource(_currentSong!);
         if (ytSource != null) {
           await _audioPlayer.setAudioSource(ytSource);
-          if (_position.inMilliseconds > 0) {
-            await _audioPlayer.seek(_position);
+          if (resumeAt.inMilliseconds > 0) {
+            await _audioPlayer.seek(resumeAt);
           }
+          _localSourceStale = false;
           return;
         }
       }
@@ -2607,9 +2848,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         }
       }
 
-      if (_position.inMilliseconds > 0) {
-        await _audioPlayer.seek(_position);
+      if (resumeAt.inMilliseconds > 0) {
+        await _audioPlayer.seek(resumeAt);
       }
+      _localSourceStale = false;
     } catch (e) {
       debugPrint('Error preparing current song after restore: $e');
     }
@@ -3122,6 +3364,15 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
   bool _upnpWasConnected = false;
   bool _upnpWasPlaying = false;
+
+  /// Set while the local player still holds whatever it had before a renderer
+  /// took over; it does not follow the queue while remote. A local play()
+  /// reloads the current song at [_position] instead of resuming that.
+  bool _localSourceStale = false;
+
+  @visibleForTesting
+  bool get localSourceStale => _localSourceStale;
+
   /// Canonical URIs of the track the renderer is playing and the one pre-queued
   /// via SetNextAVTransportURI. Canonical because renderers echo URIs back with
   /// different escaping than we sent â€” see [UpnpService.canonicalUri].
@@ -3167,6 +3418,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       _upnpWasConnected = true;
       _upnpWasPlaying = false;
       if (_audioPlayer.playing) _audioPlayer.pause();
+      _localSourceStale = true;
       final vol = _upnpService.volume;
 
       if (vol >= 0) _volume = vol / 100.0;
@@ -3196,6 +3448,15 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
 
     if (!connected) return;
+
+    // With the poll suspended, the transport state held by UpnpService is from
+    // before the pause, or the optimistic value from a Play; neither is a
+    // reading. Taking it as one stopped an idle resume half way. Only the
+    // volume (from SetVolume replies) is current.
+    if (_upnpService.pollingSuspended) {
+      if (_syncRendererVolume()) notifyListeners();
+      return;
+    }
 
     final pos = _upnpService.rendererPosition;
     final dur = _upnpService.rendererDuration;
@@ -3278,22 +3539,26 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       changed = true;
     }
 
-    final vol = _upnpService.volume;
-    if (vol >= 0 && !_upnpVolumeWriter.busy) {
-      final normalized = vol / 100.0;
-      if ((_volume - normalized).abs() > 0.005) {
-        debugPrint('UPnP: player volume synced to renderer volume $vol');
-        _volume = normalized;
-        changed = true;
-        _audioHandler.updateRemoteVolume(vol);
-      }
-    }
+    if (_syncRendererVolume()) changed = true;
 
     if (changed) {
       _positionController.add(_position);
       notifyListeners();
       _updateAndroidAuto();
     }
+  }
+
+  /// Takes up the renderer's volume unless a write of ours is in flight.
+  /// True if it changed.
+  bool _syncRendererVolume() {
+    final vol = _upnpService.volume;
+    if (vol < 0 || _upnpVolumeWriter.busy) return false;
+    final normalized = vol / 100.0;
+    if ((_volume - normalized).abs() <= 0.005) return false;
+    debugPrint('UPnP: player volume synced to renderer volume $vol');
+    _volume = normalized;
+    _audioHandler.updateRemoteVolume(vol);
+    return true;
   }
 
   Future<void> _onUpnpRendererLost() async {
@@ -3318,6 +3583,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       await _audioPlayer.setUrl(playUrl);
       _position = lastPosition;
       await _audioPlayer.seek(lastPosition);
+      _localSourceStale = false;
     } catch (e) {
       debugPrint('UPnP fallback: failed to reload local player: $e');
     } finally {

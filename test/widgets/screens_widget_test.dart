@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:musly/screens/media/song_collection_screen.dart';
 import 'package:musly/screens/main/library_screen.dart';
@@ -6,6 +7,7 @@ import 'package:musly/screens/media/playlists_screen.dart';
 import 'package:musly/screens/settings/settings_screen.dart';
 import 'package:musly/screens/settings/settings_display_tab.dart';
 import 'package:musly/screens/player/now_playing_screen.dart';
+import 'package:musly/screens/detail/artist_screen.dart';
 import 'package:musly/models/lyric_line.dart';
 import 'package:musly/models/song.dart';
 import 'package:musly/services/player_ui_settings_service.dart';
@@ -48,6 +50,7 @@ void main() {
       await tester.pumpWidget(createTestApp(child: const SettingsScreen()));
       await tester.pump();
       expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.arrow_2_circlepath), findsOneWidget);
     });
 
     testWidgets('SettingsDisplayTab displays Spotverlay on desktop', (
@@ -135,6 +138,20 @@ void main() {
 
       expect(find.byIcon(Icons.star_outline_rounded), findsNWidgets(5));
       expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
+    });
+
+    testWidgets('ArtistScreen builds with fallback artistName when online fetch fails (Issue #279)', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(createTestApp(
+        child: const ArtistScreen(
+          artistId: 'yt-channel-123',
+          artistName: 'Test Artist Name',
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byType(ArtistScreen), findsOneWidget);
+      expect(find.text('Test Artist Name'), findsWidgets);
     });
   });
 }

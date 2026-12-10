@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/artist_ref.dart';
 import '../../models/song.dart';
 import '../../utils/navigation_helper.dart';
+import '../../utils/screen_helper.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../services/jukebox_service.dart';
@@ -17,15 +18,24 @@ import '../common/album_artwork.dart';
 import '../common/multi_artist_widget.dart';
 import '../../screens/detail/album_screen.dart';
 import '../../screens/detail/artist_screen.dart';
+import '../discovery/discovery_sheet.dart';
+import '../../services/lidarr_service.dart';
 
 class SongOptionsModal extends StatefulWidget {
-  static Future<void> show(BuildContext context, Song song) {
+  static Future<void> show(
+    BuildContext context,
+    Song song, {
+    VoidCallback? onRemoveFromPlaylist,
+  }) {
     HapticFeedback.mediumImpact();
     return showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => SongOptionsModal(song: song),
+      builder: (context) => SongOptionsModal(
+        song: song,
+        onRemoveFromPlaylist: onRemoveFromPlaylist,
+      ),
     );
   }
 
@@ -228,8 +238,13 @@ class SongOptionsModal extends StatefulWidget {
   }
 
   final Song song;
+  final VoidCallback? onRemoveFromPlaylist;
 
-  const SongOptionsModal({super.key, required this.song});
+  const SongOptionsModal({
+    super.key,
+    required this.song,
+    this.onRemoveFromPlaylist,
+  });
 
   @override
   State<SongOptionsModal> createState() => _SongOptionsModalState();
@@ -257,7 +272,10 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isApple = ScreenHelper.isApple(context);
+    final l10n = AppLocalizations.of(context);
     final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
+    final isInQueue = playerProvider.queue.any((s) => s.id == widget.song.id);
 
     return Container(
       decoration: BoxDecoration(
@@ -349,6 +367,34 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                         Navigator.pop(context);
                       },
                     ),
+                    if (isInQueue)
+                      _OptionTile(
+                        icon: isApple
+                            ? CupertinoIcons.minus_circle
+                            : Icons.remove_circle_outline_rounded,
+                        title: l10n?.removeFromQueue ?? 'Remove from queue',
+                        iconColor: const Color(0xFFFF453A),
+                        onTap: () {
+                          final idx = playerProvider.queue
+                              .indexWhere((s) => s.id == widget.song.id);
+                          if (idx != -1) {
+                            playerProvider.removeFromQueue(idx);
+                          }
+                          Navigator.pop(context);
+                        },
+                      ),
+                    if (widget.onRemoveFromPlaylist != null)
+                      _OptionTile(
+                        icon: isApple
+                            ? CupertinoIcons.trash
+                            : Icons.playlist_remove_rounded,
+                        title: l10n?.removeFromPlaylist ?? 'Remove from Playlist',
+                        iconColor: const Color(0xFFFF453A),
+                        onTap: () {
+                          Navigator.pop(context);
+                          widget.onRemoveFromPlaylist!();
+                        },
+                      ),
                     Builder(
                       builder: (context) {
                         final jukebox = Provider.of<JukeboxService>(
@@ -427,6 +473,37 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                     ),
                     _buildRatingTile(context),
                     _buildDownloadTile(context),
+                    _OptionTile(
+                      icon: Icons.auto_awesome_rounded,
+                      title: l10n?.discoverSimilar ?? 'Music Discovery',
+                      subtitle: l10n?.discoverSimilarSubtitle,
+                      iconColor: const Color(0xFF5856D6),
+                      onTap: () {
+                        Navigator.pop(context);
+                        DiscoverySheet.show(
+                          context,
+                          artistName: widget.song.artist ?? '',
+                          songTitle: widget.song.title,
+                        );
+                      },
+                    ),
+                    if (LidarrService().isEnabled)
+                      _OptionTile(
+                        icon: Icons.cloud_download_rounded,
+                        title: l10n?.sendToLidarr ?? 'Search on Lidarr',
+                        subtitle: widget.song.album != null
+                            ? '${widget.song.album} • ${widget.song.artist ?? ""}'
+                            : (widget.song.artist ?? ''),
+                        iconColor: const Color(0xFF00C853),
+                        onTap: () {
+                          Navigator.pop(context);
+                          DiscoverySheet.show(
+                            context,
+                            artistName: widget.song.artist ?? '',
+                            songTitle: widget.song.album ?? widget.song.title,
+                          );
+                        },
+                      ),
                     const SizedBox(height: 16),
                   ],
                 ),
@@ -780,7 +857,12 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
     final artistId = widget.song.artistId;
     if (artistId != null && artistId.isNotEmpty) {
       nav.push(
-        MaterialPageRoute(builder: (_) => ArtistScreen(artistId: artistId)),
+        MaterialPageRoute(
+          builder: (_) => ArtistScreen(
+            artistId: artistId,
+            artistName: widget.song.artist,
+          ),
+        ),
       );
     }
   }
@@ -788,7 +870,12 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
   void _pushArtist(NavigatorState nav, ArtistRef artist) {
     if (artist.id.isNotEmpty) {
       nav.push(
-        MaterialPageRoute(builder: (_) => ArtistScreen(artistId: artist.id)),
+        MaterialPageRoute(
+          builder: (_) => ArtistScreen(
+            artistId: artist.id,
+            artistName: artist.name,
+          ),
+        ),
       );
     } else if (artist.name.isNotEmpty) {
       final ctx = NavigationHelper.navigatorKey.currentContext;
@@ -803,7 +890,10 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
               orElse: () => res.artists.first,
             );
             nav.push(MaterialPageRoute(
-                builder: (_) => ArtistScreen(artistId: matched.id)));
+                builder: (_) => ArtistScreen(
+                      artistId: matched.id,
+                      artistName: matched.name,
+                    )));
           }
         }).catchError((_) {});
       }
@@ -815,12 +905,14 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
 class _OptionTile extends StatelessWidget {
   final IconData icon;
   final String title;
+  final String? subtitle;
   final VoidCallback onTap;
   final Color? iconColor;
 
   const _OptionTile({
     required this.icon,
     required this.title,
+    this.subtitle,
     required this.onTap,
     this.iconColor,
   });
@@ -833,6 +925,7 @@ class _OptionTile extends StatelessWidget {
         color: iconColor ?? Theme.of(context).colorScheme.primary,
       ),
       title: Text(title),
+      subtitle: subtitle != null ? Text(subtitle!) : null,
       onTap: onTap,
     );
   }

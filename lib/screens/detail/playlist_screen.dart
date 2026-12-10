@@ -97,6 +97,11 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         });
         _updateDownloadState();
       }
+      if (playlist.songs != null && playlist.songs!.isNotEmpty) {
+        // Tracks added to a playlist after it was downloaded would otherwise
+        // never download. Opening it is when the current track list is known.
+        _topUpDownload(playlist.songs!, subsonicService, libraryProvider);
+      }
       if ((playlist.coverArt == null || playlist.coverArt!.isEmpty) &&
           playlist.songs != null &&
           playlist.songs!.isNotEmpty) {
@@ -367,6 +372,19 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     }
   }
 
+  // Takes the providers rather than reading them from context: it runs after
+  // the playlist fetch, when the user may already have closed the screen.
+  Future<void> _topUpDownload(List<Song> songs,
+      SubsonicService subsonicService, LibraryProvider libraryProvider) async {
+    try {
+      final queued = await OfflineService()
+          .topUpDownloadedPlaylist(widget.playlistId, songs, subsonicService);
+      if (queued) await libraryProvider.cacheSongsLocally(songs);
+    } catch (e) {
+      debugPrint('Error topping up playlist download: $e');
+    }
+  }
+
   Future<void> _downloadPlaylist() async {
     final songs = _playlist?.songs;
     if (songs == null || songs.isEmpty) return;
@@ -379,6 +397,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     await offlineService.initialize();
     offlineService.queuePlaylistDownload(
         widget.playlistId, songs, subsonicService);
+    offlineService.rememberPlaylistTracks(widget.playlistId, songs).catchError(
+        (e) => debugPrint('Error storing playlist tracks: $e'));
     if (mounted) {
       final l10n = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -939,6 +959,12 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                         playlist: displaySongs,
                         index: index,
                         showArtist: true,
+                        onRemoveFromPlaylist: () {
+                          final originalIndex = _playlist!.songs!.indexOf(song);
+                          if (originalIndex != -1) {
+                            _removeSongFromPlaylist(originalIndex);
+                          }
+                        },
                       );
                       return Dismissible(
                         key: ValueKey('${song.id}_$index'),

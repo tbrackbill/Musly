@@ -2042,6 +2042,86 @@ class AppLocalizationsSv extends AppLocalizations {
       'Prevent the screen from turning off while reading lyrics';
 
   @override
+  String get lyricsTranslation => 'Translate Lyrics';
+
+  @override
+  String get lyricsTranslationSubtitle =>
+      'Display line-by-line translation below original lyrics';
+
+  @override
+  String get lyricsTranslationLanguage => 'Translation Language';
+
+  @override
+  String get translatingLyrics => 'Translating lyrics...';
+
+  @override
+  String get translateLyricsTooltip => 'Toggle lyrics translation';
+
+  @override
+  String get lidarrDiscoverySection => 'LIDARR & MUSIC DISCOVERY';
+
+  @override
+  String get enableLidarr => 'Enable Lidarr Integration';
+
+  @override
+  String get lidarrSubtitle =>
+      'Search, monitor, and dispatch album downloads with your Lidarr instance';
+
+  @override
+  String get lidarrHost => 'Lidarr Server URL';
+
+  @override
+  String get lidarrApiKey => 'Lidarr API Key';
+
+  @override
+  String get lidarrQualityProfile => 'Quality Profile';
+
+  @override
+  String get lidarrRootFolder => 'Root Music Folder';
+
+  @override
+  String get testConnection => 'Test Connection';
+
+  @override
+  String get testingConnection => 'Testing connection...';
+
+  @override
+  String connectionSuccess(String version) {
+    return 'Connected successfully! (v$version)';
+  }
+
+  @override
+  String get connectionFailed => 'Connection failed';
+
+  @override
+  String get discoverSimilar => 'Music Discovery';
+
+  @override
+  String get discoverSimilarSubtitle =>
+      'Discover similar artists and releases via ListenBrainz';
+
+  @override
+  String get searchOnline => 'Online Discovery';
+
+  @override
+  String get sendToLidarr => 'Send to Lidarr';
+
+  @override
+  String get sentToLidarr => 'Added to Lidarr! Starting search...';
+
+  @override
+  String get failedToSendToLidarr => 'Failed to add to Lidarr';
+
+  @override
+  String get similarArtists => 'Similar Artists';
+
+  @override
+  String get recommendedReleases => 'Recommended Releases';
+
+  @override
+  String get noReleasesFound => 'No releases found';
+
+  @override
   String get hideWindowTitlebar => 'Hide Window Titlebar / Decorations';
 
   @override
@@ -3149,4 +3229,67 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get spotverlayDescription =>
       'If you want a beautiful and lightweight \"Made for Musly\" overlay, you can use Spotverlay (https://github.com/dddevid/Spotverlay)';
+
+  @override
+  String get removeFromQueue => 'Remove from queue';
+
+  @override
+  String get generateMoreSongs => 'Generate more songs';
+
+  @override
+  String get generatingSimilarSongs => 'Finding similar songs…';
+
+  @override
+  String similarSongsAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count similar songs added to queue',
+      one: '1 similar song added to queue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noSimilarSongsFound => 'No similar songs found';
+
+  @override
+  String get downloadQuality => 'Download Quality';
+
+  @override
+  String get downloadQualitySubtitle => 'Audio quality for downloaded songs';
+
+  @override
+  String get visualizerSection => 'Music Visualizer';
+
+  @override
+  String get visualizerEnable => 'Music Visualizer';
+
+  @override
+  String get visualizerEnableSubtitle =>
+      'Show real-time audio visualization in Now Playing';
+
+  @override
+  String get visualizerStyle => 'Visualizer Style';
+
+  @override
+  String get visualizerStyleBars => 'Spectrum Bars';
+
+  @override
+  String get visualizerStyleWave => 'Waveform';
+
+  @override
+  String get visualizerStyleCircle => 'Radial Ring';
+
+  @override
+  String get visualizerColorMode => 'Visualizer Colors';
+
+  @override
+  String get visualizerColorAccent => 'Accent Color';
+
+  @override
+  String get visualizerColorArtwork => 'Album Artwork Palette';
+
+  @override
+  String get visualizerColorRainbow => 'Rainbow Spectrum';
 }

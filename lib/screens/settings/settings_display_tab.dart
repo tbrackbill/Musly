@@ -42,8 +42,14 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
   String _lyricsAlignment = 'left';
   bool _lyricsGlowEffect = true;
   bool _lyricsKeepScreenOn = true;
+  bool _lyricsTranslationEnabled = false;
+  String _lyricsTranslationLanguage = 'en';
   bool _hideWindowTitlebar = false;
   String _artworkResolution = 'normal';
+  String _layoutMode = 'auto';
+  bool _visualizerEnabled = false;
+  String _visualizerStyle = 'bars';
+  String _visualizerColorMode = 'artwork';
 
   ThemeMode _themeMode = ThemeMode.system;
   AccentColor _accentColor = AccentColor.red;
@@ -81,7 +87,15 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
       _lyricsAlignment = _playerUiSettings.getLyricsAlignment();
       _lyricsGlowEffect = _playerUiSettings.getLyricsGlowEffect();
       _lyricsKeepScreenOn = _playerUiSettings.getLyricsKeepScreenOn();
+      _lyricsTranslationEnabled =
+          _playerUiSettings.getLyricsTranslationEnabled();
+      _lyricsTranslationLanguage =
+          _playerUiSettings.getLyricsTranslationLanguage();
       _artworkResolution = _playerUiSettings.getArtworkResolution();
+      _layoutMode = _playerUiSettings.getLayoutMode();
+      _visualizerEnabled = _playerUiSettings.getVisualizerEnabled();
+      _visualizerStyle = _playerUiSettings.getVisualizerStyle();
+      _visualizerColorMode = _playerUiSettings.getVisualizerColorMode();
       _themeMode = themeService.themeMode;
       _accentColor = themeService.accentColor;
       _liquidGlass = themeService.liquidGlass;
@@ -149,6 +163,13 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
         ],
         const SizedBox(height: 24),
         SettingsSectionCard(
+          title: 'LAYOUT',
+          children: [
+            _buildLayoutModeSelector(),
+          ],
+        ),
+        const SizedBox(height: 24),
+        SettingsSectionCard(
           title: AppLocalizations.of(context)!.homeSection.toUpperCase(),
           children: [
             _buildFavoritePlaylistsOnHomeToggle(),
@@ -180,8 +201,16 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
             _buildLyricsGlowToggle(),
             const SettingsDivider(),
             _buildLyricsKeepScreenOnToggle(),
+            const SettingsDivider(),
+            _buildLyricsTranslationToggle(),
+            if (_lyricsTranslationEnabled) ...[
+              const SettingsDivider(),
+              _buildLyricsTranslationLanguageSelector(),
+            ],
           ],
         ),
+        const SizedBox(height: 24),
+        _buildVisualizerSection(),
         const SizedBox(height: 24),
         SettingsSectionCard(
           title: AppLocalizations.of(
@@ -935,6 +964,36 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
     );
   }
 
+  Widget _buildLayoutModeSelector() {
+    final options = {
+      'auto': 'Auto (Responsive)',
+      'mobile': 'Mobile (Bottom Bar)',
+      'desktop': 'Desktop (Sidebar)',
+    };
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      title: const Text('Layout Mode'),
+      subtitle: const Text('Choose between responsive, mobile, or desktop interface'),
+      trailing: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: _layoutMode,
+          items: options.entries.map((e) {
+            return DropdownMenuItem(
+              value: e.key,
+              child: Text(e.value),
+            );
+          }).toList(),
+          onChanged: (val) {
+            if (val != null) {
+              setState(() => _layoutMode = val);
+              _playerUiSettings.setLayoutMode(val);
+            }
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _buildArtworkResolutionSelector() {
     final options = {
       'low': 'Low (300px)',
@@ -1019,6 +1078,110 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
     );
   }
 
+  Widget _buildLyricsTranslationToggle() {
+    final l10n = AppLocalizations.of(context)!;
+    return SwitchListTile.adaptive(
+      title: Text(l10n.lyricsTranslation),
+      subtitle: Text(l10n.lyricsTranslationSubtitle),
+      value: _lyricsTranslationEnabled,
+      onChanged: (val) async {
+        await _playerUiSettings.setLyricsTranslationEnabled(val);
+        setState(() => _lyricsTranslationEnabled = val);
+      },
+    );
+  }
+
+  Widget _buildLyricsTranslationLanguageSelector() {
+    final l10n = AppLocalizations.of(context)!;
+    const languages = [
+      ('en', 'English'),
+      ('it', 'Italiano'),
+      ('es', 'Español'),
+      ('fr', 'Français'),
+      ('de', 'Deutsch'),
+      ('ja', '日本語 (Japanese)'),
+      ('ko', '한국어 (Korean)'),
+      ('zh', '中文 (Chinese)'),
+      ('pt', 'Português'),
+      ('ru', 'Русский (Russian)'),
+      ('ar', 'العربية (Arabic)'),
+      ('hi', 'हिन्दी (Hindi)'),
+    ];
+    final currentLabel = languages
+        .firstWhere(
+          (entry) => entry.$1 == _lyricsTranslationLanguage,
+          orElse: () => (_lyricsTranslationLanguage, _lyricsTranslationLanguage),
+        )
+        .$2;
+
+    return SettingsListTile(
+      gradientColors: const [Color(0xFF30D158), Color(0xFF34C759)],
+      icon: Icons.translate_rounded,
+      title: l10n.lyricsTranslationLanguage,
+      subtitle: currentLabel,
+      trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+      onTap: _showLyricsTranslationLanguageDialog,
+    );
+  }
+
+  Future<void> _showLyricsTranslationLanguageDialog() async {
+    final l10n = AppLocalizations.of(context);
+    const languages = [
+      ('en', 'English'),
+      ('it', 'Italiano'),
+      ('es', 'Español'),
+      ('fr', 'Français'),
+      ('de', 'Deutsch'),
+      ('ja', '日本語 (Japanese)'),
+      ('ko', '한국어 (Korean)'),
+      ('zh', '中文 (Chinese)'),
+      ('pt', 'Português'),
+      ('ru', 'Русский (Russian)'),
+      ('ar', 'العربية (Arabic)'),
+      ('hi', 'हिन्दी (Hindi)'),
+    ];
+
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n?.lyricsTranslationLanguage ?? 'Translation Language'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: languages.length,
+            itemBuilder: (context, index) {
+              final entry = languages[index];
+              final isSelected = entry.$1 == _lyricsTranslationLanguage;
+              return ListTile(
+                title: Text(entry.$2),
+                leading: Icon(
+                  isSelected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color:
+                      isSelected ? Theme.of(context).colorScheme.primary : null,
+                ),
+                onTap: () => Navigator.pop(context, entry.$1),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n?.cancel ?? 'Cancel'),
+          ),
+        ],
+      ),
+    );
+
+    if (selected != null && selected != _lyricsTranslationLanguage) {
+      await _playerUiSettings.setLyricsTranslationLanguage(selected);
+      setState(() => _lyricsTranslationLanguage = selected);
+    }
+  }
+
   Widget _buildWindowTitlebarToggle() {
     final l10n = AppLocalizations.of(context)!;
     return SwitchListTile.adaptive(
@@ -1068,6 +1231,144 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
         ),
       ],
     );
+  }
+
+  Widget _buildVisualizerSection() {
+    final l10n = AppLocalizations.of(context);
+    final isEnabled = _visualizerEnabled;
+
+    final styleLabel = _visualizerStyle == 'bars'
+        ? (l10n?.visualizerStyleBars ?? 'Spectrum Bars')
+        : (_visualizerStyle == 'wave'
+            ? (l10n?.visualizerStyleWave ?? 'Waveform')
+            : (l10n?.visualizerStyleCircle ?? 'Radial Ring'));
+
+    final colorLabel = _visualizerColorMode == 'artwork'
+        ? (l10n?.visualizerColorArtwork ?? 'Album Artwork Palette')
+        : (_visualizerColorMode == 'rainbow'
+            ? (l10n?.visualizerColorRainbow ?? 'Rainbow Spectrum')
+            : (l10n?.visualizerColorAccent ?? 'Accent Color'));
+
+    return SettingsSectionCard(
+      title: l10n?.visualizerSection.toUpperCase() ?? 'MUSIC VISUALIZER',
+      children: [
+        SettingsSwitchTile(
+          icon: CupertinoIcons.waveform_path_ecg,
+          title: l10n?.visualizerEnable ?? 'Music Visualizer',
+          subtitle: l10n?.visualizerEnableSubtitle ??
+              'Show real-time audio visualization in Now Playing',
+          value: _visualizerEnabled,
+          onChanged: (val) {
+            setState(() => _visualizerEnabled = val);
+            _playerUiSettings.setVisualizerEnabled(val);
+          },
+        ),
+        if (isEnabled) ...[
+          const SettingsDivider(),
+          SettingsListTile(
+            icon: CupertinoIcons.slider_horizontal_3,
+            title: l10n?.visualizerStyle ?? 'Visualizer Style',
+            subtitle: styleLabel,
+            trailing: const Icon(CupertinoIcons.chevron_forward, size: 16),
+            onTap: _showVisualizerStyleDialog,
+          ),
+          const SettingsDivider(),
+          SettingsListTile(
+            icon: CupertinoIcons.paintbrush,
+            title: l10n?.visualizerColorMode ?? 'Visualizer Colors',
+            subtitle: colorLabel,
+            trailing: const Icon(CupertinoIcons.chevron_forward, size: 16),
+            onTap: _showVisualizerColorModeDialog,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _showVisualizerStyleDialog() async {
+    final l10n = AppLocalizations.of(context);
+    final styles = [
+      ('bars', l10n?.visualizerStyleBars ?? 'Spectrum Bars'),
+      ('wave', l10n?.visualizerStyleWave ?? 'Waveform'),
+      ('circle', l10n?.visualizerStyleCircle ?? 'Radial Ring'),
+    ];
+
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n?.visualizerStyle ?? 'Visualizer Style'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: styles.map((entry) {
+            final isSelected = entry.$1 == _visualizerStyle;
+            return ListTile(
+              title: Text(entry.$2),
+              leading: Icon(
+                isSelected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                color: isSelected ? Theme.of(context).colorScheme.primary : null,
+              ),
+              onTap: () => Navigator.pop(context, entry.$1),
+            );
+          }).toList(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n?.cancel ?? 'Cancel'),
+          ),
+        ],
+      ),
+    );
+
+    if (selected != null && selected != _visualizerStyle) {
+      await _playerUiSettings.setVisualizerStyle(selected);
+      setState(() => _visualizerStyle = selected);
+    }
+  }
+
+  Future<void> _showVisualizerColorModeDialog() async {
+    final l10n = AppLocalizations.of(context);
+    final modes = [
+      ('artwork', l10n?.visualizerColorArtwork ?? 'Album Artwork Palette'),
+      ('accent', l10n?.visualizerColorAccent ?? 'Accent Color'),
+      ('rainbow', l10n?.visualizerColorRainbow ?? 'Rainbow Spectrum'),
+    ];
+
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n?.visualizerColorMode ?? 'Visualizer Colors'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: modes.map((entry) {
+            final isSelected = entry.$1 == _visualizerColorMode;
+            return ListTile(
+              title: Text(entry.$2),
+              leading: Icon(
+                isSelected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                color: isSelected ? Theme.of(context).colorScheme.primary : null,
+              ),
+              onTap: () => Navigator.pop(context, entry.$1),
+            );
+          }).toList(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n?.cancel ?? 'Cancel'),
+          ),
+        ],
+      ),
+    );
+
+    if (selected != null && selected != _visualizerColorMode) {
+      await _playerUiSettings.setVisualizerColorMode(selected);
+      setState(() => _visualizerColorMode = selected);
+    }
   }
 }
 

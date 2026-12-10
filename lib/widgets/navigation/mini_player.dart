@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/cupertino.dart' hide RepeatMode;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RepeatMode;
@@ -129,32 +130,38 @@ class MiniPlayer extends StatelessWidget {
                 onLongPress: currentSong != null
                     ? () => SongOptionsModal.show(context, currentSong)
                     : null,
-                child: Container(
-                  height: 64,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xF01C1C1E)
-                        : const Color(0xF5FFFFFF),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.14)
-                          : Colors.black.withValues(alpha: 0.08),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Stack(
-                    children: [
-                      Positioned.fill(child: row),
-                      const Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: _MiniPlayerProgressBar(
-                            borderRadius: 22, isGlass: true),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(22),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                    child: Container(
+                      height: 64,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xB81C1C1E)
+                            : const Color(0xD0FFFFFF),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.15)
+                              : Colors.black.withValues(alpha: 0.08),
+                          width: 0.8,
+                        ),
                       ),
-                    ],
+                      child: Stack(
+                        children: [
+                          Positioned.fill(child: row),
+                          const Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: _MiniPlayerProgressBar(
+                                borderRadius: 22, isGlass: true),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -318,7 +325,13 @@ class _MiniPlayerRow extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Icon(Icons.radio, color: Colors.white, size: 24),
+              child: Icon(
+                ScreenHelper.isApple(context)
+                    ? CupertinoIcons.antenna_radiowaves_left_right
+                    : Icons.radio_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
             )
           else
             AlbumArtwork(coverArt: coverArt, size: 44, borderRadius: 6),
@@ -387,6 +400,7 @@ class _MiniPlayerControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isApple = ScreenHelper.isApple(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = isDark ? Colors.white : Colors.black;
 
@@ -418,11 +432,15 @@ class _MiniPlayerControls extends StatelessWidget {
                                 onPressed: provider.toggleFavorite,
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(
-                                    minWidth: 36, minHeight: 36),
+                                    minWidth: 44, minHeight: 44),
                                 icon: Icon(
                                   isStarred
-                                      ? Icons.favorite_rounded
-                                      : Icons.favorite_border_rounded,
+                                      ? (isApple
+                                          ? CupertinoIcons.heart_fill
+                                          : Icons.favorite_rounded)
+                                      : (isApple
+                                          ? CupertinoIcons.heart
+                                          : Icons.favorite_border_rounded),
                                   size:
                                       ScreenHelper.miniPlayerIconSize(context),
                                 ),
@@ -440,9 +458,11 @@ class _MiniPlayerControls extends StatelessWidget {
                                 onPressed: provider.toggleShuffle,
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(
-                                    minWidth: 36, minHeight: 36),
+                                    minWidth: 44, minHeight: 44),
                                 icon: Icon(
-                                  CupertinoIcons.shuffle,
+                                  isApple
+                                      ? CupertinoIcons.shuffle
+                                      : Icons.shuffle_rounded,
                                   size:
                                       ScreenHelper.miniPlayerIconSize(context),
                                 ),
@@ -456,11 +476,15 @@ class _MiniPlayerControls extends StatelessWidget {
                           onPressed: provider.togglePlayPause,
                           padding: EdgeInsets.zero,
                           constraints:
-                              const BoxConstraints(minWidth: 40, minHeight: 40),
+                              const BoxConstraints(minWidth: 44, minHeight: 44),
                           icon: Icon(
                             isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
+                                ? (isApple
+                                    ? CupertinoIcons.pause_fill
+                                    : Icons.pause_rounded)
+                                : (isApple
+                                    ? CupertinoIcons.play_fill
+                                    : Icons.play_arrow_rounded),
                             size: ScreenHelper.miniPlayerPlayIconSize(context),
                           ),
                           color: color,
@@ -472,15 +496,19 @@ class _MiniPlayerControls extends StatelessWidget {
                               IconData icon;
                               bool active = repeatMode != RepeatMode.off;
                               if (repeatMode == RepeatMode.one) {
-                                icon = CupertinoIcons.repeat_1;
+                                icon = isApple
+                                    ? CupertinoIcons.repeat_1
+                                    : Icons.repeat_one_rounded;
                               } else {
-                                icon = CupertinoIcons.repeat;
+                                icon = isApple
+                                    ? CupertinoIcons.repeat
+                                    : Icons.repeat_rounded;
                               }
                               return IconButton(
                                 onPressed: provider.toggleRepeat,
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(
-                                    minWidth: 36, minHeight: 36),
+                                    minWidth: 44, minHeight: 44),
                                 icon: Icon(icon,
                                     size: ScreenHelper.miniPlayerIconSize(
                                         context)),
@@ -495,8 +523,11 @@ class _MiniPlayerControls extends StatelessWidget {
                             onPressed: hasNext ? provider.skipNext : null,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
-                                minWidth: 36, minHeight: 36),
-                            icon: Icon(Icons.skip_next_rounded,
+                                minWidth: 44, minHeight: 44),
+                            icon: Icon(
+                                isApple
+                                    ? CupertinoIcons.forward_fill
+                                    : Icons.skip_next_rounded,
                                 size: ScreenHelper.miniPlayerSkipIconSize(
                                     context)),
                             color: color,
